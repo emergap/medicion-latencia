@@ -1,0 +1,343 @@
+<!doctype html>
+<!--
+  Medición de latencia hacia Europa (T-REN-1). Página estática de un solo fichero, sin recursos de
+  terceros, sin cookies, sin formularios que se envíen y sin analítica: no recoge ningún dato.
+  Mide el tiempo de ida y vuelta desde el navegador hasta el punto de acceso público de cada región de
+  AWS (Supabase aloja sus proyectos en esas mismas regiones). Por región: una petición de calentamiento
+  que no cuenta (abre la conexión) y diez repeticiones válidas; se anotan la mediana y el peor valor.
+-->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src https://*.amazonaws.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Medición de conexión hacia Europa · emêrgap</title>
+    <style>
+      :root {
+        --fondo: #f6f4ef;
+        --superficie: #ffffff;
+        --texto: #1d232b;
+        --suave: #545d68;
+        --linea: #dcd7cc;
+        --acento: #7a3b1c;
+        --acento-suave: #f1e6dd;
+        --foco: #1f5fbf;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--fondo);
+        color: var(--texto);
+        font:
+          1rem/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 3rem;
+      }
+      .marca {
+        margin: 0;
+        color: var(--acento);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+      h1 {
+        margin: 0.25rem 0 1rem;
+        font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+        font-size: 1.9rem;
+        font-weight: 500;
+        line-height: 1.15;
+      }
+      .tarjeta {
+        margin: 1.25rem 0;
+        padding: 1.25rem;
+        background: var(--superficie);
+        border: 1px solid var(--linea);
+        border-radius: 0.75rem;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+      }
+      .opciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .opciones label {
+        display: inline-flex;
+        gap: 0.4rem;
+        align-items: center;
+        padding: 0.45rem 0.8rem;
+        border: 1px solid var(--linea);
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      button {
+        padding: 0.7rem 1.2rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: var(--acento);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button[disabled] {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      button.secundario {
+        background: var(--acento-suave);
+        color: var(--acento);
+      }
+      :focus-visible {
+        outline: 3px solid var(--foco);
+        outline-offset: 2px;
+      }
+      progress {
+        width: 100%;
+        height: 0.6rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        padding: 0.5rem 0.25rem;
+        border-bottom: 1px solid var(--linea);
+        text-align: left;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      .nota {
+        color: var(--suave);
+        font-size: 0.875rem;
+      }
+      .oculto {
+        display: none;
+      }
+      textarea {
+        width: 100%;
+        min-height: 9rem;
+        font:
+          0.875rem/1.4 ui-monospace,
+          Consolas,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="marca">emêrgap</p>
+      <h1>Medición de conexión hacia Europa</h1>
+      <p>
+        Esta página mide cuánto tarda tu conexión en llegar a cinco centros de datos de Europa.
+        Tarda menos de un minuto. <strong>No recoge ningún dato tuyo:</strong> no hay que escribir
+        nada y no se guarda ni se envía nada; los resultados solo se ven en tu pantalla.
+      </p>
+
+      <section class="tarjeta" aria-labelledby="paso1">
+        <h2 id="paso1" class="marca">PASO 1</h2>
+        <fieldset>
+          <legend>¿Desde qué país haces la medición?</legend>
+          <div class="opciones" id="paises"></div>
+        </fieldset>
+      </section>
+
+      <section class="tarjeta" aria-labelledby="paso2">
+        <h2 id="paso2" class="marca">PASO 2</h2>
+        <p>
+          Usa la conexión de siempre y cierra las descargas o videollamadas que tengas abiertas.
+        </p>
+        <button id="empezar" type="button" disabled>Empezar la medición</button>
+        <div id="progreso" class="oculto" aria-live="polite">
+          <p id="texto-progreso">Midiendo…</p>
+          <progress id="barra" max="1" value="0"></progress>
+        </div>
+      </section>
+
+      <section id="resultados" class="tarjeta oculto" aria-labelledby="paso3">
+        <h2 id="paso3" class="marca">PASO 3</h2>
+        <p>
+          Medición terminada. Pulsa <strong>«Copiar resultados»</strong> y pégalos en tu respuesta a
+          quien te envió el enlace.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Centro de datos</th>
+              <th class="num">Valor típico (ms)</th>
+              <th class="num">Peor valor (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="tabla"></tbody>
+        </table>
+        <p class="nota">ms: milésimas de segundo. Cuanto menos, mejor.</p>
+        <p><button id="copiar" type="button" class="secundario">Copiar resultados</button></p>
+        <p id="copiado" class="nota" aria-live="polite"></p>
+        <label class="nota" for="texto">Si el botón no funciona, copia este texto a mano:</label>
+        <textarea id="texto" readonly></textarea>
+      </section>
+    </main>
+
+    <script>
+      'use strict';
+      // Regiones de la UE que Supabase ofrece hoy, más España solo como referencia (sin Supabase).
+      const REGIONES = [
+        { codigo: 'eu-west-1', nombre: 'Irlanda' },
+        { codigo: 'eu-west-3', nombre: 'París' },
+        { codigo: 'eu-central-1', nombre: 'Fráncfort' },
+        { codigo: 'eu-north-1', nombre: 'Estocolmo' },
+        { codigo: 'eu-south-2', nombre: 'España (referencia)' },
+      ];
+      const PAISES = ['Colombia', 'Chile', 'México', 'Perú', 'Otro'];
+      const REPETICIONES = 10;
+      const ESPERA_MS = 150;
+      const LIMITE_MS = 5000;
+
+      const $ = (id) => document.getElementById(id);
+      let pais = null;
+
+      for (const p of PAISES) {
+        const etiqueta = document.createElement('label');
+        const opcion = document.createElement('input');
+        opcion.type = 'radio';
+        opcion.name = 'pais';
+        opcion.value = p;
+        opcion.addEventListener('change', () => {
+          pais = p;
+          $('empezar').disabled = false;
+        });
+        etiqueta.append(opcion, document.createTextNode(p));
+        $('paises').append(etiqueta);
+      }
+
+      const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      function mediana(valores) {
+        const v = [...valores].sort((a, b) => a - b);
+        const m = Math.floor(v.length / 2);
+        return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+      }
+
+      /** Una ida y vuelta: petición mínima al punto de acceso público de la región. */
+      async function idaYVuelta(codigo) {
+        const url = `https://dynamodb.${codigo}.amazonaws.com/ping?r=${Math.random()}`;
+        const control = new AbortController();
+        const temporizador = setTimeout(() => control.abort(), LIMITE_MS);
+        const inicio = performance.now();
+        try {
+          await fetch(url, {
+            mode: 'no-cors',
+            cache: 'no-store',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            signal: control.signal,
+          });
+          return performance.now() - inicio;
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(temporizador);
+        }
+      }
+
+      async function medir() {
+        $('empezar').disabled = true;
+        for (const r of document.querySelectorAll('input[name=pais]')) r.disabled = true;
+        $('progreso').classList.remove('oculto');
+        const muestras = Object.fromEntries(REGIONES.map((r) => [r.codigo, []]));
+        const fallos = Object.fromEntries(REGIONES.map((r) => [r.codigo, 0]));
+        const total = REGIONES.length * (REPETICIONES + 1);
+        let hechas = 0;
+
+        // Calentamiento: abre la conexión con cada región; esta vuelta no cuenta.
+        for (const r of REGIONES) {
+          await idaYVuelta(r.codigo);
+          $('barra').value = ++hechas / total;
+        }
+        // Diez vueltas alternando regiones, para que un mal momento de la red no castigue a una sola.
+        for (let i = 0; i < REPETICIONES; i++) {
+          for (const r of REGIONES) {
+            const t = await idaYVuelta(r.codigo);
+            if (t === null) fallos[r.codigo]++;
+            else muestras[r.codigo].push(t);
+            $('barra').value = ++hechas / total;
+            $('texto-progreso').textContent = `Midiendo… vuelta ${i + 1} de ${REPETICIONES}`;
+            await esperar(ESPERA_MS);
+          }
+        }
+        mostrar(muestras, fallos);
+      }
+
+      function mostrar(muestras, fallos) {
+        $('progreso').classList.add('oculto');
+        const fecha = new Date();
+        const lineas = [
+          `Medición emêrgap · País: ${pais} · ${fecha.toLocaleString('es')} (hora local)`,
+          `${REPETICIONES} repeticiones por centro de datos · valor típico = mediana`,
+        ];
+        $('tabla').textContent = '';
+        for (const r of REGIONES) {
+          const v = muestras[r.codigo];
+          const fila = document.createElement('tr');
+          const celdas =
+            v.length === 0
+              ? [r.nombre, 'sin respuesta', '—']
+              : [r.nombre, String(Math.round(mediana(v))), String(Math.round(Math.max(...v)))];
+          celdas.forEach((c, i) => {
+            const td = document.createElement('td');
+            td.textContent = c;
+            if (i > 0) td.className = 'num';
+            fila.append(td);
+          });
+          $('tabla').append(fila);
+          const extra = fallos[r.codigo] ? ` · ${fallos[r.codigo]} sin respuesta` : '';
+          lineas.push(
+            v.length === 0
+              ? `${r.nombre} (${r.codigo}): sin respuesta`
+              : `${r.nombre} (${r.codigo}): típico ${celdas[1]} ms, peor ${celdas[2]} ms (${v.length} válidas${extra})`,
+          );
+        }
+        $('texto').value = lineas.join('\n');
+        $('resultados').classList.remove('oculto');
+        $('copiar').focus();
+      }
+
+      $('empezar').addEventListener('click', medir);
+      $('copiar').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText($('texto').value);
+          $('copiado').textContent = 'Copiado. Pégalo en tu respuesta.';
+        } catch {
+          $('texto').select();
+          $('copiado').textContent = 'No se pudo copiar solo: copia el texto de abajo a mano.';
+        }
+      });
+    </script>
+  </body>
+</html>
